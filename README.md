@@ -117,6 +117,11 @@ whose average effect is small because the problem it solves is rare.
 single self-contained file — open it by double-clicking, no server needed. It is also
 published to GitHub Pages by the workflow in `.github/workflows/deploy.yml`.
 
+> **First-time setup:** the deploy job needs GitHub Pages enabled once — *Settings →
+> Pages → Build and deployment → Source: **GitHub Actions***. Until that is done the
+> deploy job fails with a 404 from the Pages API while the test job still passes, and
+> the live-demo link above will 404.
+
 Pick any of the 28 test weeks, hover an hour to compare all forecasts, and **click an hour
 to see exactly what the model knew when it issued that forecast**: the previous hour's
 demand, the same hour yesterday and last week, and the latest weather observation. The

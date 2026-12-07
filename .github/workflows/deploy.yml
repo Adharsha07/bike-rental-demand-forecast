@@ -44,6 +44,11 @@ jobs:
         with:
           path: site
 
+  # Requires GitHub Pages to be enabled once, with its source set to
+  # "GitHub Actions": Settings -> Pages -> Build and deployment -> Source.
+  # Until then this job fails with a 404 from the Pages API while the test
+  # job above still passes. On a private repository, Pages also needs a paid
+  # plan, so the simplest route is to make the repository public first.
   deploy:
     needs: test
     if: github.ref_name == github.event.repository.default_branch
