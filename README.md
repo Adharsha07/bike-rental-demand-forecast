@@ -98,7 +98,7 @@ one, so the harm outweighs the help.
 **4. The largest errors are not about weather at all.** The worst hour of the test period is
 Monday 10 September 2012, 08:00 — actual 730, forecast 340. Labor Day fell on 3 September,
 so "the same hour last week" was a public-holiday morning, and it dragged the forecast down.
-Four of the ten worst under-forecasts are the Monday after a holiday.
+Five of the ten worst under-forecasts fall on the Monday after a holiday: three hours on 10 September (after Labor Day) and two on 15 October (after Columbus Day).
 
 ![The day of the worst miss, before and after repairing the weekly reference](results/figures/fig6_repair.png)
 

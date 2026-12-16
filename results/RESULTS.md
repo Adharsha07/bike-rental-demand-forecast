@@ -88,7 +88,8 @@ The ten worst under-forecasts of the test period:
 | 2012-07-13 17:00:00 |      835 |      581.2 |  -253.8 |
 | 2012-10-03 17:00:00 |      917 |      673.9 |  -243.1 |
 
-Four of these ten are the Monday after a public holiday. `lag_168` — "the same hour last
+Five of these ten are hours on the Monday after a public holiday: three on 10 September
+(after Labor Day) and two on 15 October (after Columbus Day). `lag_168` — "the same hour last
 week", the model's second most important input — was a holiday hour, so it dragged the
 forecast down. On 10 September 2012 the benchmark predicted **127** against an actual of
 **730**, because 3 September was Labor Day.
