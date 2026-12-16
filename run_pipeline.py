@@ -178,8 +178,8 @@ def main() -> None:
 
     # -- 11. diagnostic: is the weekly lag poisoned by last week's holiday? --
     banner("11. Diagnostic: last week's holiday flag")
-    print("4 of the 10 worst under-forecasts are the Monday after a public\n"
-          "holiday, where 'same hour last week' was a holiday hour. Adding a\n"
+    print("5 of the 10 worst under-forecasts are hours on the Monday after a\n"
+          "public holiday, where 'same hour last week' was a holiday hour. Adding a\n"
           "flag for that - a calendar fact known in advance - tests the diagnosis.")
     diag = E.score_table(preds, ["rf_demand", "rf_demand_lagcal",
                                  "rf_weather", "rf_weather_lagcal"])
