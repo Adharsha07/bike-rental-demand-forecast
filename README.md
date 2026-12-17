@@ -75,6 +75,112 @@ up in the **original file** by timestamp and asserting equality — 5,000 compar
 500 sampled hours — and asserts that no headline model reads the target hour's own weather.
 It runs inside the pipeline and again in the test suite.
 
+## Architecture and flow
+
+### Architecture diagram
+
+This shows the parts of the study: the raw file, the `src/bike_demand` package that prepares data and fits the forecasts, the saved results, and the scripts and workflow that turn those results into the report, figures and live replay.
+
+```mermaid
+flowchart TB
+    subgraph Inputs["Inputs"]
+        direction LR
+        RAW[("data/raw/hour.csv<br/>17,379 hourly rows")]
+        CFG["config.py<br/>splits, feature lists, seed"]
+    end
+
+    subgraph Entry["Entry points"]
+        direction LR
+        RUN["run_pipeline.py<br/>12 printed stages"]
+        NB["bike_rental_demand.ipynb<br/>same functions, Colab-ready"]
+    end
+
+    subgraph Prep["Data preparation, data.py and features.py"]
+        LOAD["load_raw, build_timeline<br/>full hourly grid, gaps stay NaN"]
+        FEAT["build_features<br/>lags read by timestamp,<br/>holiday-aware weekly lag"]
+        AUDIT["audit_no_leakage<br/>re-derives values from the raw file"]
+        SPLIT["forecastable_mask, split_by_date<br/>train 2011, valid H1 2012, test H2 2012"]
+    end
+
+    subgraph Model["Forecasting, models.py"]
+        TUNE["tune_forest<br/>27 settings, scored on valid MAE"]
+        FC["forecast_all<br/>refit on train plus valid,<br/>weekly_naive, rf_demand, rf_weather<br/>and supplementary forests"]
+    end
+
+    subgraph Eval["Evaluation, evaluate.py"]
+        PRED[("results/test_predictions.csv")]
+        SCORE["score_table, weather_effect<br/>day-block bootstrap, breakdowns,<br/>largest_misses"]
+        TABLES[("results<br/>CSV and JSON tables")]
+    end
+
+    subgraph Out["Outputs"]
+        direction LR
+        REPORT["make_report.py<br/>results/RESULTS.md"]
+        FIGS["make_figures.py, plots.py<br/>fig1 to fig6, build_replay"]
+        REPLAY["demo/replay.html<br/>self-contained replay"]
+    end
+
+    subgraph Ship["Checks and publishing"]
+        direction LR
+        TESTS["tests/test_pipeline.py<br/>21 tests"]
+        CI["deploy.yml<br/>pytest, RESULTS.md must match"]
+        PAGES["GitHub Pages<br/>live replay"]
+    end
+
+    RAW --> LOAD
+    CFG -.-> RUN
+    RUN --> LOAD
+    NB -.-> LOAD
+    LOAD --> FEAT
+    FEAT --> AUDIT
+    AUDIT --> SPLIT
+    SPLIT -- "train and valid" --> TUNE
+    TUNE -- "one set of settings for every forest" --> FC
+    SPLIT -- "test hours" --> FC
+    FC --> PRED
+    PRED --> SCORE
+    SCORE --> TABLES
+    TABLES --> REPORT
+    TABLES --> FIGS
+    PRED --> FIGS
+    FIGS --> REPLAY
+    REPLAY -- "copied into the site" --> CI
+    CI --> TESTS
+    CI -.-> REPORT
+    CI --> PAGES
+```
+
+`run_pipeline.py` and the notebook call the same functions in `src/bike_demand`, with `config.py` as the single place that defines the date splits and each model's feature list. The raw file is laid on a complete hourly grid, features are looked up by timestamp, and the leakage audit checks them against the raw file before any model is trained. Forest settings are chosen on January to June 2012 and then shared by every forest, so the weather block is the only difference between `rf_demand` and `rf_weather`. The saved predictions and tables feed `make_report.py` and `make_figures.py`, and the workflow runs the tests, checks that `RESULTS.md` matches the code, and publishes the replay page from the default branch.
+
+### Step-by-step flow
+
+This follows one `python run_pipeline.py` from the raw file to the written results.
+
+```mermaid
+flowchart TD
+    START(["Start: python run_pipeline.py"]) --> LOAD["Load hour.csv and lay it on a<br/>complete hourly grid, 165 hours stay NaN"]
+    LOAD --> FEAT["Build lags, rolling mean and last hour's weather,<br/>each looked up by timestamp"]
+    FEAT --> HOLQ{"Last week's same hour was a holiday<br/>and this hour is not?"}
+    HOLQ -- "yes" --> STEPB["lag_168_adj steps back up to 3 weeks<br/>to a non-holiday hour"]
+    HOLQ -- "no" --> KEEP["lag_168_adj keeps last week's value"]
+    STEPB --> AUDIT{"Leakage audit: every sampled value<br/>matches the raw file?"}
+    KEEP --> AUDIT
+    AUDIT -- "no" --> FAIL(["End: assertion error, nothing is trained"])
+    AUDIT -- "yes" --> MASK{"Every model's inputs and<br/>the target known for this hour?"}
+    MASK -- "no" --> DROP["Leave the hour out of all scoring"]
+    MASK -- "yes" --> SPLIT["Split by date: 2011 train,<br/>Jan to Jun 2012 valid, Jul to Dec 2012 test"]
+    SPLIT --> TUNE["Fit 27 forest settings on 2011,<br/>keep the lowest validation MAE"]
+    TUNE --> FIT["Refit every forest on 2011 plus H1 2012<br/>with those settings, forecast the test hours"]
+    FIT --> SCORE["Score MAE and the paired weather effect,<br/>5,000 day-block bootstrap resamples"]
+    SCORE --> SIGQ{"95% interval excludes zero?"}
+    SIGQ -- "yes" --> SIG["Report the change as significant"]
+    SIGQ -- "no" --> NSIG["Report it as not statistically clear"]
+    SIG --> DONE(["End: tables in results, then make_report.py<br/>and make_figures.py build the report and replay"])
+    NSIG --> DONE
+```
+
+The holiday check only swaps the weekly reference for an ordinary hour whose reference fell on a holiday, which is the repair described above. If the leakage audit finds any value that does not match the raw file, the run stops before training. Hours with any missing input are dropped for every model at once, so all forecasts are scored on the same rows, and each MAE difference is called significant only when its day-block bootstrap interval does not cross zero.
+
 ## What the results show
 
 **1. Recent demand plus the calendar is a strong baseline.** MAE 33.80 against the weekly
